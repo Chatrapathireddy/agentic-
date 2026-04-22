@@ -1,0 +1,539 @@
+{
+  "version": "1.0",
+  "metadata": {
+    "title": "The Daily Reflection Tree",
+    "description": "An end-of-day reflection tool that walks an employee through three psychological axes: Locus of Control (Victim→Victor), Contribution Orientation (Entitlement→Contribution), and Radius of Concern (Self-centric→Altrocentric). Fully deterministic — no LLM at runtime.",
+    "axes": [
+      {
+        "id": "axis1",
+        "name": "Locus",
+        "description": "Where do you locate the cause of today's events?",
+        "poles": { "internal": "Victor — I navigated", "external": "Victim — it happened to me" },
+        "sources": ["Rotter (1954) Locus of Control", "Dweck (2006) Growth vs Fixed Mindset"]
+      },
+      {
+        "id": "axis2",
+        "name": "Orientation",
+        "description": "Were you thinking about what you gave or what you were owed?",
+        "poles": { "contribution": "Contribution — I gave", "entitlement": "Entitlement — I deserved" },
+        "sources": ["Organ (1988) Organizational Citizenship Behavior", "Campbell et al. (2004) Psychological Entitlement"]
+      },
+      {
+        "id": "axis3",
+        "name": "Radius",
+        "description": "Whose experience were you holding today?",
+        "poles": { "altrocentric": "Altrocentric — others were in my frame", "selfcentric": "Self-centric — I was the whole story" },
+        "sources": ["Maslow (1969) Self-Transcendence", "Batson (2011) Perspective-Taking"]
+      }
+    ],
+    "nodeTypes": {
+      "start":      "Opens session. Auto-advances. No user input.",
+      "question":   "Displays text, shows fixed options. Employee picks one. Records answer and optional signal.",
+      "decision":   "Internal routing. Invisible to employee. Evaluates conditions against state.",
+      "reflection": "Displays an insight or reframe. Employee reads, presses Enter to continue.",
+      "bridge":     "Transitions between axes. Auto-advances after brief pause.",
+      "summary":    "End-of-session synthesis. Interpolates from full session state.",
+      "end":        "Closes session. No input."
+    }
+  },
+
+  "nodes": [
+
+    {
+      "id": "START",
+      "type": "start",
+      "text": "Good evening.\n\nThis isn't a performance review. No one sees this but you.\n\nTake a breath. We're going to look at your day — not to judge it, just to understand it.\n\nThis takes about five minutes.",
+      "next": "OPENING_Q"
+    },
+
+    {
+      "id": "OPENING_Q",
+      "type": "question",
+      "text": "If you had to describe today in a single word — the word that rises up without thinking — what would it be?",
+      "options": ["Energized", "Productive", "Mixed", "Drained", "Frustrated"],
+      "optionSignals": {
+        "Energized":   null,
+        "Productive":  null,
+        "Mixed":       null,
+        "Drained":     null,
+        "Frustrated":  null
+      },
+      "next": "OPENING_DECISION"
+    },
+
+    {
+      "id": "OPENING_DECISION",
+      "type": "decision",
+      "comment": "Routes based on whether the day felt net-positive or net-negative. Sets the opening tone for Axis 1.",
+      "rules": [
+        {
+          "condition": { "type": "answer_in", "nodeId": "OPENING_Q", "values": ["Energized", "Productive", "Mixed"] },
+          "target": "A1_Q1_HIGH"
+        },
+        {
+          "condition": { "type": "answer_in", "nodeId": "OPENING_Q", "values": ["Drained", "Frustrated"] },
+          "target": "A1_Q1_LOW"
+        }
+      ]
+    },
+
+
+    {
+      "id": "A1_Q1_HIGH",
+      "type": "question",
+      "text": "You called today \"{OPENING_Q.answer}.\" Think about a moment when something actually worked — when effort connected with result. What made it happen?",
+      "options": [
+        "I set it up well — preparation or planning paid off",
+        "I adapted when the original plan stopped working",
+        "Conditions were right — timing and luck lined up",
+        "The people around me carried a lot of it"
+      ],
+      "optionSignals": {
+        "I set it up well — preparation or planning paid off":   "axis1:internal",
+        "I adapted when the original plan stopped working":      "axis1:internal",
+        "Conditions were right — timing and luck lined up":     "axis1:external",
+        "The people around me carried a lot of it":             "axis1:external"
+      },
+      "next": "A1_DECISION_1"
+    },
+
+    {
+      "id": "A1_DECISION_1",
+      "type": "decision",
+      "comment": "Routes HIGH-path employees based on whether their first win attribution is internal or external.",
+      "rules": [
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A1_Q1_HIGH",
+            "values": [
+              "I set it up well — preparation or planning paid off",
+              "I adapted when the original plan stopped working"
+            ]
+          },
+          "target": "A1_Q2_INT"
+        },
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A1_Q1_HIGH",
+            "values": [
+              "Conditions were right — timing and luck lined up",
+              "The people around me carried a lot of it"
+            ]
+          },
+          "target": "A1_Q2_EXT"
+        }
+      ]
+    },
+
+    {
+      "id": "A1_Q1_LOW",
+      "type": "question",
+      "text": "You called today \"{OPENING_Q.answer}.\" When things got hard, where did your attention go first?",
+      "options": [
+        "What I could still influence or change",
+        "What I might do differently if it happens again",
+        "What other people weren't doing or doing wrong",
+        "How trapped or stuck the situation felt"
+      ],
+      "optionSignals": {
+        "What I could still influence or change":             "axis1:internal",
+        "What I might do differently if it happens again":   "axis1:internal",
+        "What other people weren't doing or doing wrong":    "axis1:external",
+        "How trapped or stuck the situation felt":           "axis1:external"
+      },
+      "next": "A1_DECISION_1B"
+    },
+
+    {
+      "id": "A1_DECISION_1B",
+      "type": "decision",
+      "comment": "Routes LOW-path employees based on whether their hard-day response is internal or external.",
+      "rules": [
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A1_Q1_LOW",
+            "values": [
+              "What I could still influence or change",
+              "What I might do differently if it happens again"
+            ]
+          },
+          "target": "A1_Q2_INT"
+        },
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A1_Q1_LOW",
+            "values": [
+              "What other people weren't doing or doing wrong",
+              "How trapped or stuck the situation felt"
+            ]
+          },
+          "target": "A1_Q2_EXT"
+        }
+      ]
+    },
+
+    {
+      "id": "A1_Q2_INT",
+      "type": "question",
+      "text": "There was almost certainly a moment today when something didn't go as planned. What did you do with it?",
+      "options": [
+        "I changed my approach on the spot",
+        "I asked someone for help or perspective",
+        "I pushed through on the original plan even when it wasn't working",
+        "I let it derail me more than I'd want to admit"
+      ],
+      "optionSignals": {
+        "I changed my approach on the spot":                          "axis1:internal",
+        "I asked someone for help or perspective":                    "axis1:internal",
+        "I pushed through on the original plan even when it wasn't working": "axis1:external",
+        "I let it derail me more than I'd want to admit":            "axis1:external"
+      },
+      "next": "A1_DECISION_FINAL"
+    },
+
+    {
+      "id": "A1_Q2_EXT",
+      "type": "question",
+      "text": "Here's a harder question. Looking back at today — was there a moment where you had more influence than you realized in the moment?",
+      "options": [
+        "Yes — I could have spoken up or acted sooner",
+        "Yes — I chose how I responded, even if not what happened",
+        "Maybe, but I can't quite see it clearly yet",
+        "Honestly no — the situation had me"
+      ],
+      "optionSignals": {
+        "Yes — I could have spoken up or acted sooner":        "axis1:internal",
+        "Yes — I chose how I responded, even if not what happened": "axis1:internal",
+        "Maybe, but I can't quite see it clearly yet":        "axis1:external",
+        "Honestly no — the situation had me":                 "axis1:external"
+      },
+      "next": "A1_DECISION_FINAL"
+    },
+
+    {
+      "id": "A1_DECISION_FINAL",
+      "type": "decision",
+      "comment": "Final Axis 1 routing based on accumulated internal vs external signals. Routes to the appropriate reflection.",
+      "rules": [
+        {
+          "condition": { "type": "axis_dominant", "axis": "axis1", "pole": "internal" },
+          "target": "A1_REFLECTION_INT"
+        },
+        {
+          "condition": { "type": "axis_dominant", "axis": "axis1", "pole": "external" },
+          "target": "A1_REFLECTION_EXT"
+        },
+        {
+          "condition": { "type": "default" },
+          "target": "A1_REFLECTION_EXT"
+        }
+      ]
+    },
+
+    {
+      "id": "A1_REFLECTION_INT",
+      "type": "reflection",
+      "signal": "axis1:internal",
+      "text": "You stayed in the driver's seat today — even when the road wasn't what you expected.\n\nThis isn't about pretending you had more power than you did. It's about noticing: you kept making calls. You adapted. You engaged. That's what agency looks like on a complicated day — not control over outcomes, but authorship of your own response.",
+      "next": "BRIDGE_1_2"
+    },
+
+    {
+      "id": "A1_REFLECTION_EXT",
+      "type": "reflection",
+      "signal": "axis1:external",
+      "text": "Today felt like it was happening to you more than through you — and that's not weakness, it's information.\n\nBut somewhere in that day, you made a call. Maybe it was small. Maybe it was just choosing to stay, or to ask, or to hold your tongue. That's the thread.\n\nThe question worth sitting with: where were you the author, even briefly?",
+      "next": "BRIDGE_1_2"
+    },
+
+    {
+      "id": "BRIDGE_1_2",
+      "type": "bridge",
+      "text": "You've just mapped how you stood relative to today's events.\n\nNow let's shift: not how you handled things, but what you gave.",
+      "next": "A2_Q1"
+    },
+
+
+    {
+      "id": "A2_Q1",
+      "type": "question",
+      "text": "Think about the moments today when you had a choice about how much effort to extend. What best captures what happened?",
+      "options": [
+        "I went beyond what was formally asked of me",
+        "I did what was expected — no more, no less",
+        "I held back because it didn't feel worth the effort",
+        "I felt frustrated that others weren't matching my effort"
+      ],
+      "optionSignals": {
+        "I went beyond what was formally asked of me":                 "axis2:contribution",
+        "I did what was expected — no more, no less":                  "axis2:contribution",
+        "I held back because it didn't feel worth the effort":        "axis2:entitlement",
+        "I felt frustrated that others weren't matching my effort":   "axis2:entitlement"
+      },
+      "next": "A2_DECISION_1"
+    },
+
+    {
+      "id": "A2_DECISION_1",
+      "type": "decision",
+      "comment": "Routes to contribution follow-up or entitlement follow-up based on Axis 2 Q1.",
+      "rules": [
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A2_Q1",
+            "values": [
+              "I went beyond what was formally asked of me",
+              "I did what was expected — no more, no less"
+            ]
+          },
+          "target": "A2_Q2_CONTRIB"
+        },
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A2_Q1",
+            "values": [
+              "I held back because it didn't feel worth the effort",
+              "I felt frustrated that others weren't matching my effort"
+            ]
+          },
+          "target": "A2_Q2_ENTIT"
+        }
+      ]
+    },
+
+    {
+      "id": "A2_Q2_CONTRIB",
+      "type": "question",
+      "text": "When you gave effort today — whether expected or extra — what was driving it?",
+      "options": [
+        "The work genuinely needed it, regardless of who noticed",
+        "Someone was counting on me and I didn't want to let them down",
+        "I wanted to push myself and see what I could do",
+        "I was hoping it would be recognized or remembered"
+      ],
+      "optionSignals": {
+        "The work genuinely needed it, regardless of who noticed":     "axis2:contribution",
+        "Someone was counting on me and I didn't want to let them down": "axis2:contribution",
+        "I wanted to push myself and see what I could do":            "axis2:contribution",
+        "I was hoping it would be recognized or remembered":          "axis2:entitlement"
+      },
+      "next": "A2_DECISION_FINAL"
+    },
+
+    {
+      "id": "A2_Q2_ENTIT",
+      "type": "question",
+      "text": "When the effort felt unrecognized or unequal, what did you do with that feeling?",
+      "options": [
+        "I let it go and refocused on what I could actually give",
+        "I named it directly with someone I trust",
+        "I pulled back — if effort isn't valued, why extend it?",
+        "I waited to see if things would balance out on their own"
+      ],
+      "optionSignals": {
+        "I let it go and refocused on what I could actually give":  "axis2:contribution",
+        "I named it directly with someone I trust":                 "axis2:contribution",
+        "I pulled back — if effort isn't valued, why extend it?":  "axis2:entitlement",
+        "I waited to see if things would balance out on their own":"axis2:entitlement"
+      },
+      "next": "A2_DECISION_FINAL"
+    },
+
+    {
+      "id": "A2_DECISION_FINAL",
+      "type": "decision",
+      "comment": "Final Axis 2 routing. Checks accumulated contribution vs entitlement signals.",
+      "rules": [
+        {
+          "condition": { "type": "axis_dominant", "axis": "axis2", "pole": "contribution" },
+          "target": "A2_REFLECTION_CONTRIB"
+        },
+        {
+          "condition": { "type": "axis_dominant", "axis": "axis2", "pole": "entitlement" },
+          "target": "A2_REFLECTION_ENTIT"
+        },
+        {
+          "condition": { "type": "default" },
+          "target": "A2_REFLECTION_ENTIT"
+        }
+      ]
+    },
+
+    {
+      "id": "A2_REFLECTION_CONTRIB",
+      "type": "reflection",
+      "signal": "axis2:contribution",
+      "text": "You were thinking about what you gave today — not just what you earned. That's not idealism. It's how trust actually accumulates over time.\n\nHere's what's worth knowing: discretionary effort — the kind that isn't required, isn't tracked, and isn't guaranteed recognition — is the hardest thing to sustain and the most consequential thing you can offer.\n\nWhat you gave today didn't disappear, even if no one named it.",
+      "next": "BRIDGE_2_3"
+    },
+
+    {
+      "id": "A2_REFLECTION_ENTIT",
+      "type": "reflection",
+      "signal": "axis2:entitlement",
+      "text": "Wanting your work to be seen and matched — that impulse isn't wrong. Recognition matters. Fairness matters.\n\nBut when the scorecard becomes the focus, something quietly shifts. You move from 'what can I give here?' to 'what do I get for this?' And the work — even good work — starts to feel hollow.\n\nNot a verdict. Just something to notice.",
+      "next": "BRIDGE_2_3"
+    },
+
+    {
+      "id": "BRIDGE_2_3",
+      "type": "bridge",
+      "text": "We've looked at how you handled the day, and what you put into it.\n\nOne last lens: whose day were you carrying besides your own?",
+      "next": "A3_Q1"
+    },
+
+
+    {
+      "id": "A3_Q1",
+      "type": "question",
+      "text": "When today's toughest moment came up — the thing that cost you the most — whose experience were you most aware of?",
+      "options": [
+        "Mine — it was my problem to solve and my burden to carry",
+        "My team's — we were all feeling the weight of it",
+        "A specific colleague who was having a harder time than me",
+        "The people our work ultimately serves — the end user or customer"
+      ],
+      "optionSignals": {
+        "Mine — it was my problem to solve and my burden to carry":    "axis3:selfcentric",
+        "My team's — we were all feeling the weight of it":           "axis3:altrocentric",
+        "A specific colleague who was having a harder time than me":  "axis3:altrocentric",
+        "The people our work ultimately serves — the end user or customer": "axis3:altrocentric"
+      },
+      "next": "A3_DECISION_1"
+    },
+
+    {
+      "id": "A3_DECISION_1",
+      "type": "decision",
+      "comment": "Routes to self-focused or other-focused follow-up question.",
+      "rules": [
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A3_Q1",
+            "values": [
+              "Mine — it was my problem to solve and my burden to carry"
+            ]
+          },
+          "target": "A3_Q2_SELF"
+        },
+        {
+          "condition": {
+            "type": "answer_in",
+            "nodeId": "A3_Q1",
+            "values": [
+              "My team's — we were all feeling the weight of it",
+              "A specific colleague who was having a harder time than me",
+              "The people our work ultimately serves — the end user or customer"
+            ]
+          },
+          "target": "A3_Q2_OTHER"
+        }
+      ]
+    },
+
+    {
+      "id": "A3_Q2_SELF",
+      "type": "question",
+      "text": "Fair enough — today was on you. But cast your eyes around: was there anyone at work who was having a harder time than you today?",
+      "options": [
+        "Yes — and I checked in with them or offered something",
+        "Yes — but I was too wrapped up in my own situation",
+        "I honestly didn't notice one way or the other",
+        "Probably not, from what I could tell"
+      ],
+      "optionSignals": {
+        "Yes — and I checked in with them or offered something":  "axis3:altrocentric",
+        "Yes — but I was too wrapped up in my own situation":    "axis3:selfcentric",
+        "I honestly didn't notice one way or the other":         "axis3:selfcentric",
+        "Probably not, from what I could tell":                  "axis3:selfcentric"
+      },
+      "next": "A3_DECISION_FINAL"
+    },
+
+    {
+      "id": "A3_Q2_OTHER",
+      "type": "question",
+      "text": "You were aware of someone else's experience today. What did that awareness move you to do?",
+      "options": [
+        "I actively helped, supported, or made space for them",
+        "I adjusted how I was working because of what they were dealing with",
+        "I noticed it but didn't act on it",
+        "I wanted to do something but didn't know how"
+      ],
+      "optionSignals": {
+        "I actively helped, supported, or made space for them":              "axis3:altrocentric",
+        "I adjusted how I was working because of what they were dealing with": "axis3:altrocentric",
+        "I noticed it but didn't act on it":                                 "axis3:selfcentric",
+        "I wanted to do something but didn't know how":                      "axis3:altrocentric"
+      },
+      "next": "A3_DECISION_FINAL"
+    },
+
+    {
+      "id": "A3_DECISION_FINAL",
+      "type": "decision",
+      "comment": "Final Axis 3 routing based on accumulated altrocentric vs selfcentric signals.",
+      "rules": [
+        {
+          "condition": { "type": "axis_dominant", "axis": "axis3", "pole": "altrocentric" },
+          "target": "A3_REFLECTION_ALTRO"
+        },
+        {
+          "condition": { "type": "axis_dominant", "axis": "axis3", "pole": "selfcentric" },
+          "target": "A3_REFLECTION_SELF"
+        },
+        {
+          "condition": { "type": "default" },
+          "target": "A3_REFLECTION_SELF"
+        }
+      ]
+    },
+
+    {
+      "id": "A3_REFLECTION_SELF",
+      "type": "reflection",
+      "signal": "axis3:selfcentric",
+      "text": "Today was mostly your story — your challenge, your load, your lens. That's not selfishness; sometimes that's just what a hard day demands.\n\nBut here's what Maslow noticed: the days that tend to feel most meaningful aren't the ones where you solved your own problems best. They're the ones where your work — or your presence — was in service of something that extended beyond you.\n\nThat radius can widen. Even by one person.",
+      "next": "SUMMARY"
+    },
+
+    {
+      "id": "A3_REFLECTION_ALTRO",
+      "type": "reflection",
+      "signal": "axis3:altrocentric",
+      "text": "You held others in your awareness today — noticed someone's difficulty, thought about who your work ultimately reaches. That's not soft. That's what makes sustained effort feel like it has a point.\n\nMaslow called this self-transcendence: the shift from 'what do I need?' to 'what does this situation need from me?'\n\nThe wider your radius, the more anchored the work tends to feel.",
+      "next": "SUMMARY"
+    },
+
+    {
+      "id": "SUMMARY",
+      "type": "summary",
+      "text": "Here's how today looked across three lenses:\n\n  Agency    →  you leaned {axis1.dominant}\n  Giving    →  you leaned {axis2.dominant}\n  Radius    →  you leaned {axis3.dominant}\n\n{summary_reflection}",
+      "summaryReflections": {
+        "internal+contribution+altrocentric": "You showed up with ownership, gave without keeping score, and held others in your field of view. That's a full day — not perfect, but oriented in the right direction.",
+        "internal+contribution+selfcentric":  "Strong agency and genuine giving today. The one layer left is widening the frame — not as a burden, but because the work tends to get lighter when it's in service of something beyond just you.",
+        "internal+entitlement+altrocentric":  "You owned your actions and kept others in mind — real strengths. The thread to notice is what drove the giving. When it comes with a quiet scoreboard attached, it costs more than it has to.",
+        "internal+entitlement+selfcentric":   "You navigated today with clear eyes about your own part — that matters. The invitation is to ask: what am I giving, not just accomplishing? And who else was in the room today besides me?",
+        "external+contribution+altrocentric": "You gave generously and held others in your awareness — even on a day where you felt like you had less control. That's not easy. That's actually quiet strength.",
+        "external+contribution+selfcentric":  "You gave more than you took today — that's worth naming. The agency piece and the widening-outward piece are both available to you. They just need a little more room than today allowed.",
+        "external+entitlement+altrocentric":  "You were thinking about others today, which matters more than it might seem. The thread to pull: where in today did you feel most like an author rather than a passenger? That moment is your foothold for tomorrow.",
+        "external+entitlement+selfcentric":   "Today felt heavy in ways that made it hard to give or look outward. That's not a character flaw — it's information about what the day cost. One question for tomorrow: what one thing could you do that would let you feel like the day happened through you, not to you?"
+      },
+      "next": "END"
+    },
+
+    {
+      "id": "END",
+      "type": "end",
+      "text": "See you tomorrow."
+    }
+
+  ]
+}
